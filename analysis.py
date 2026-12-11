@@ -1,13 +1,18 @@
 """
 Splattercolor Screen Data Analysis
 ==================================
+
+This is a quick program to do basic data analysis on the survey responses.
 """
 
 import csv
 from collections.abc import Callable
+from pathlib import Path
 from typing import TypedDict
 
-FILENAME = "census_data.csv"
+import matplotlib.pyplot as plt
+
+FILENAME = "in/census_data.csv"
 
 
 Response = TypedDict(
@@ -25,6 +30,14 @@ Response = TypedDict(
 
 
 FilterFunction = Callable[[Response], bool]
+
+
+SCREEN_SENSITIVITIES = [
+    "No",
+    "Yes, but only a little",
+    "Yes, it impacts me mildly",
+    "Yes, it significantly impacts me",
+]
 
 
 def negate(filter: FilterFunction) -> FilterFunction:
@@ -171,70 +184,103 @@ def would_ban_screen(res: Response):
     )
 
 
-def main():
-    data = load_data()
-    print(f"Number of responses: {len(data)}")
+def calculate_numeric_statistics(data: list[Response]):
+    print(f"responses: {len(data)}")
     screen_sensitive_players = list(filter(is_screen_sensitive, data))
-    print(f"Number of screen-sensitive players: {len(screen_sensitive_players)}")
+    print(f"screen-sensitive players: {len(screen_sensitive_players)}")
     very_screen_sensitive_players = list(filter(is_very_screen_sensitive, data))
-    print(f"Number of very screen-sensitive players: {len(very_screen_sensitive_players)}")
+    print(
+        f"very screen-sensitive players: {len(very_screen_sensitive_players)}"
+    )
 
     disabled_players = list(filter(is_disabled, data))
-    print(f"Number of disabled players: {len(disabled_players)}")
+    print(f"disabled players: {len(disabled_players)}")
 
     neurodivergent_players = list(filter(is_neurodivergent, data))
-    print(f"Number of neurodivergent players: {len(neurodivergent_players)}")
+    print(f"neurodivergent players: {len(neurodivergent_players)}")
 
     disabled_screen_sensitive_players = list(
         filter(is_disabled, screen_sensitive_players)
     )
     print(
-        f"Number of screen-sensitive disabled players: {len(disabled_screen_sensitive_players)}"
+        f"screen-sensitive disabled players: {len(disabled_screen_sensitive_players)}"
     )
     neurodivergent_screen_sensitive_players = list(
         filter(is_neurodivergent, screen_sensitive_players)
     )
     print(
-        f"Number of screen-sensitive neurodivergent players: {len(neurodivergent_screen_sensitive_players)}"
+        f"screen-sensitive neurodivergent players: {len(neurodivergent_screen_sensitive_players)}"
     )
 
     screen_banners = list(filter(would_ban_screen, data))
     screen_accepters = list(filter(negate(would_ban_screen), data))
-    print(f"Number of players who would ban screen: {len(screen_banners)}")
+    print(f"players who would ban screen: {len(screen_banners)}")
 
     # Disability and screen bans
     # ==========================
+    print()
     disabled_screen_banners = list(filter(is_disabled, screen_banners))
     print(
-        f"Number of disabled players who would ban screen: {len(disabled_screen_banners)}"
+        f"disabled players who would ban screen: {len(disabled_screen_banners)}"
     )
     neurodivergent_screen_banners = list(filter(is_neurodivergent, screen_banners))
     print(
-        f"Number of neurodivergent players who would ban screen: {len(neurodivergent_screen_banners)}"
+        f"neurodivergent players who would ban screen: {len(neurodivergent_screen_banners)}"
     )
     disabled_or_neurodivergent_screen_banners = list(
         filter(any_of(is_disabled, is_neurodivergent), screen_banners)
     )
     print(
-        f"Number of disabled or neurodivergent players who would ban screen: {len(disabled_or_neurodivergent_screen_banners)}"
+        f"disabled or neurodivergent players who would ban screen: {len(disabled_or_neurodivergent_screen_banners)}"
     )
 
     # Screen sensitivity and screen bans
+    # ==================================
+    print()
     screen_sensitive_screen_banners = list(filter(is_screen_sensitive, screen_banners))
     print(
-        f"Number of screen-sensitive players who would ban screen: {len(screen_sensitive_screen_banners)}"
+        f"screen-sensitive players who would ban screen: {len(screen_sensitive_screen_banners)}"
     )
     screen_sensitive_screen_accepters = list(
         filter(is_screen_sensitive, screen_accepters)
     )
     print(
-        f"Number of screen-sensitive players who would not ban screen: {len(screen_sensitive_screen_accepters)}"
+        f"screen-sensitive players who would not ban screen: {len(screen_sensitive_screen_accepters)}"
     )
-    very_screen_sensitive_screen_banners = list(filter(is_very_screen_sensitive, screen_banners))
+    very_screen_sensitive_screen_banners = list(
+        filter(is_very_screen_sensitive, screen_banners)
+    )
     print(
-        f"Number of very screen-sensitive players who would ban screen: {len(very_screen_sensitive_screen_banners)}"
+        f"very screen-sensitive players who would ban screen: {len(very_screen_sensitive_screen_banners)}"
     )
+
+
+def plot_xrank_vs_screen_sensitivity(data: list[Response]):
+    matrix = [
+        [
+            float(res["If you've reached X Rank, what is your highest power?"])
+            for res in data
+            if res[
+                "Are you sensitive to the visual or audio effects of Splattercolor Screen?"
+            ]
+            == sensitivity
+            # Remove blank responses
+            and res["If you've reached X Rank, what is your highest power?"].isnumeric()
+        ]
+        for sensitivity in SCREEN_SENSITIVITIES
+    ]
+
+    fig, ax = plt.subplots(figsize=(12, 8))
+    ax.boxplot(matrix, sym="", tick_labels=SCREEN_SENSITIVITIES)
+    ax.grid(axis="y")
+    ax.set_ylabel("Highest X Rank Power")
+    ax.set_xlabel("Sensitivity to Splattercolor Screen")
+    ax.set_title("X Rank Power by Splattercolor Screen Sensitivity")
+    fig.savefig("out/xrank_vs_screen_sensitivity.png")
 
 
 if __name__ == "__main__":
-    main()
+    Path("out").mkdir(exist_ok=True)
+    data = load_data()
+    calculate_numeric_statistics(data)
+    plot_xrank_vs_screen_sensitivity(data)

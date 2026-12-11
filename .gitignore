@@ -1,5 +1,6 @@
-# Survey responses
-census_data.csv
+# Program inputs and outputs
+in/
+out/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

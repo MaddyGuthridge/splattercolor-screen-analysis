@@ -1,17 +1,12 @@
 [project]
 name = "splattercolor-screen-analysis"
 version = "0.1.0"
-description = "Add your description here"
+description = "Analysis of Splatoon community census responses on Splattercolor Screen"
 readme = "README.md"
 authors = [
     { name = "Maddy Guthridge", email = "hello@maddyguthridge.com" }
 ]
 requires-python = ">=3.15"
-dependencies = []
-
-[project.scripts]
-splattercolor-screen-analysis = "splattercolor_screen_analysis:main"
-
-[build-system]
-requires = ["uv_build>=0.13.10,<0.14.0"]
-build-backend = "uv_build"
+dependencies = [
+    "matplotlib>=3.11.2",
+]
