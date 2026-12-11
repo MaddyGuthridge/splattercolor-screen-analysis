@@ -10,6 +10,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict
 
+from matplotlib.axes import Axes
+from matplotlib.axis import Axis
 import matplotlib.pyplot as plt
 
 FILENAME = "in/census_data.csv"
@@ -251,7 +253,7 @@ def calculate_numeric_statistics(data: list[Response]):
     )
 
 
-def plot_screen_sensitivity_pie(data: list[Response]):
+def plot_screen_sensitivity_pie(ax: Axes, data: list[Response], colors: list[str]):
     values = [
         len(list(filter(
             lambda res: res["Are you sensitive to the visual or audio effects of Splattercolor Screen?"]
@@ -261,17 +263,42 @@ def plot_screen_sensitivity_pie(data: list[Response]):
         for sensitivity in SCREEN_SENSITIVITIES
     ]
 
-    fig, ax = plt.subplots(figsize=(9, 8))
     ax.pie(
-        values, 
-        labels=SCREEN_SENSITIVITIES, 
+        values,
+        labels=SCREEN_SENSITIVITIES,
+        labeldistance=None,
         # Explode "No" (makes it look like the "Yes" responses are exploded together)
         explode=(0.03, 0, 0, 0),
         startangle=90,
-        autopct='%1.1f%%', 
+        autopct='%1.1f%%',
+        colors=colors,
     )
-    ax.grid(axis="y")
-    ax.set_title("Are you sensitive to the visual or audio effects of Splattercolor Screen?")
+
+
+def plot_screen_sensitivity_breakdown(data: list[Response]):
+    disabled_players = list(filter(is_disabled, data))
+    neurodivergent_players = list(filter(is_neurodivergent, data))
+
+    colors = ['#ACF', '#FD6', '#F88', '#D6F']
+
+    fig, ax = plt.subplots(1, 3, figsize=(12, 5))
+    fig.suptitle("Are you sensitive to the visual or audio effects of Splattercolor Screen?", fontsize="xx-large")
+    ax[0].set_title("Primary playerbase")
+    plot_screen_sensitivity_pie(ax[0], data, colors)
+    ax[1].set_title("Neurodivergent players")
+    plot_screen_sensitivity_pie(ax[1], neurodivergent_players, colors)
+    ax[2].set_title("Disabled players")
+    plot_screen_sensitivity_pie(ax[2], disabled_players, colors)
+
+    # Shared legend
+    # https://pythonguides.com/matplotlib-multiple-pie-charts/
+    fig.legend(
+        SCREEN_SENSITIVITIES,
+        loc="outside lower center",
+        ncols=4,
+        frameon=False,
+    )
+
     fig.savefig("out/screen_sensitivity_breakdown.png")
 
 
@@ -303,5 +330,5 @@ if __name__ == "__main__":
     Path("out").mkdir(exist_ok=True)
     data = load_data()
     calculate_numeric_statistics(data)
-    plot_screen_sensitivity_pie(data)
+    plot_screen_sensitivity_breakdown(data)
     plot_xrank_vs_screen_sensitivity(data)
