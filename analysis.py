@@ -91,6 +91,8 @@ def is_screen_sensitive(res: Response):
             return True
         case "Yes, it significantly impacts me":
             return True
+        case _:
+            return False
 
 
 def is_very_screen_sensitive(res: Response):
@@ -251,6 +253,10 @@ def calculate_numeric_statistics(data: list[Response]):
     print(
         f"very screen-sensitive players who would ban screen: {len(very_screen_sensitive_screen_banners)}"
     )
+    screen_insensitive_screen_banners = list(filter(negate(is_screen_sensitive), screen_banners))
+    print(
+        f"screen-insensitive players who would ban screen: {len(screen_insensitive_screen_banners)}"
+    )
 
 
 def plot_screen_sensitivity_pie(ax: Axes, data: list[Response], colors: list[str]):
@@ -318,11 +324,11 @@ def plot_xrank_vs_screen_sensitivity(data: list[Response]):
     ]
 
     fig, ax = plt.subplots(figsize=(12, 8))
+    ax.set_title("X Rank Power by Splattercolor Screen Sensitivity", fontsize="xx-large")
     ax.boxplot(matrix, sym="", tick_labels=SCREEN_SENSITIVITIES)
     ax.grid(axis="y")
     ax.set_ylabel("Highest X Rank Power")
-    ax.set_xlabel("Sensitivity to Splattercolor Screen")
-    ax.set_title("X Rank Power by Splattercolor Screen Sensitivity")
+    ax.set_xlabel("Sensitivity to Splattercolor Screen", fontsize="large")
     fig.savefig("out/xrank_vs_screen_sensitivity.png")
 
 
