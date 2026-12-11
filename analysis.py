@@ -7,7 +7,7 @@ import csv
 from collections.abc import Callable
 from typing import TypedDict
 
-FILENAME = "Splatoon_Community_Census_2026_Responses_selected_questions_for_screen_analysis.csv"
+FILENAME = "census_data.csv"
 
 
 Response = TypedDict(
