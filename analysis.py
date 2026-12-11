@@ -189,9 +189,7 @@ def calculate_numeric_statistics(data: list[Response]):
     screen_sensitive_players = list(filter(is_screen_sensitive, data))
     print(f"screen-sensitive players: {len(screen_sensitive_players)}")
     very_screen_sensitive_players = list(filter(is_very_screen_sensitive, data))
-    print(
-        f"very screen-sensitive players: {len(very_screen_sensitive_players)}"
-    )
+    print(f"very screen-sensitive players: {len(very_screen_sensitive_players)}")
 
     disabled_players = list(filter(is_disabled, data))
     print(f"disabled players: {len(disabled_players)}")
@@ -220,9 +218,7 @@ def calculate_numeric_statistics(data: list[Response]):
     # ==========================
     print()
     disabled_screen_banners = list(filter(is_disabled, screen_banners))
-    print(
-        f"disabled players who would ban screen: {len(disabled_screen_banners)}"
-    )
+    print(f"disabled players who would ban screen: {len(disabled_screen_banners)}")
     neurodivergent_screen_banners = list(filter(is_neurodivergent, screen_banners))
     print(
         f"neurodivergent players who would ban screen: {len(neurodivergent_screen_banners)}"
@@ -255,6 +251,30 @@ def calculate_numeric_statistics(data: list[Response]):
     )
 
 
+def plot_screen_sensitivity_pie(data: list[Response]):
+    values = [
+        len(list(filter(
+            lambda res: res["Are you sensitive to the visual or audio effects of Splattercolor Screen?"]
+                        == sensitivity,
+            data,
+        )))
+        for sensitivity in SCREEN_SENSITIVITIES
+    ]
+
+    fig, ax = plt.subplots(figsize=(9, 8))
+    ax.pie(
+        values, 
+        labels=SCREEN_SENSITIVITIES, 
+        # Explode "No" (makes it look like the "Yes" responses are exploded together)
+        explode=(0.03, 0, 0, 0),
+        startangle=90,
+        autopct='%1.1f%%', 
+    )
+    ax.grid(axis="y")
+    ax.set_title("Are you sensitive to the visual or audio effects of Splattercolor Screen?")
+    fig.savefig("out/screen_sensitivity_breakdown.png")
+
+
 def plot_xrank_vs_screen_sensitivity(data: list[Response]):
     matrix = [
         [
@@ -283,4 +303,5 @@ if __name__ == "__main__":
     Path("out").mkdir(exist_ok=True)
     data = load_data()
     calculate_numeric_statistics(data)
+    plot_screen_sensitivity_pie(data)
     plot_xrank_vs_screen_sensitivity(data)
