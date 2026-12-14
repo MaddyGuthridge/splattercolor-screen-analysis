@@ -8,7 +8,7 @@ This is a quick program to do basic data analysis on the survey responses.
 import csv
 from collections.abc import Callable
 from pathlib import Path
-from typing import TypedDict
+from typing import TypedDict, cast
 
 from matplotlib.axes import Axes
 from matplotlib.axis import Axis
@@ -188,6 +188,16 @@ def would_ban_screen(res: Response):
     )
 
 
+def normalise_luti_division(res: Response) -> int | None:
+    match res["If you received a division in the most recent season of LUTI, what is it? "]:
+        case "":
+            return None
+        case "X":
+            return 0
+        case div:
+            return int(div)
+
+
 def calculate_numeric_statistics(data: list[Response]):
     print(f"responses: {len(data)}")
     screen_sensitive_players = list(filter(is_screen_sensitive, data))
@@ -258,6 +268,19 @@ def calculate_numeric_statistics(data: list[Response]):
         f"screen-insensitive players who would ban screen: {len(screen_insensitive_screen_banners)}"
     )
 
+    # Players who reported competitive rankings
+    x_players = list(filter(
+        lambda res: res["If you've reached X Rank, what is your highest power?"] != "", 
+        data,
+    ))
+    print(f"X Rank players: {len(x_players)}")
+    luti_players = list(filter(
+        lambda res: res["If you received a division in the most recent season of LUTI, what is it? "] != "",
+        data,
+    ))
+    print(f"LUTI players: {len(luti_players)}")
+    very_screen_sensitive_luti_players = list(filter(is_very_screen_sensitive, luti_players))
+    print(f"LUTI players who are very sensitive to Screen: {len(very_screen_sensitive_luti_players)}")
 
 def plot_screen_sensitivity_pie(ax: Axes, data: list[Response], colors: list[str]):
     values = [
@@ -332,9 +355,47 @@ def plot_xrank_vs_screen_sensitivity(data: list[Response]):
     fig.savefig("out/xrank_vs_screen_sensitivity.png")
 
 
+def plot_luti_vs_screen_sensitivity(data: list[Response]):
+    matrix = [
+        [
+            # Ugly type cast. We know that this is a valid int as we removed
+            # blank responses.
+            # We subtract from 10 to ensure that highest-level players are
+            # placed at the top of the chart.
+            10 - cast(int, normalise_luti_division(res))
+            for res in data
+            if res[
+                "Are you sensitive to the visual or audio effects of Splattercolor Screen?"
+            ]
+            == sensitivity
+            # Remove blank responses
+            and normalise_luti_division(res) is not None
+        ]
+        for sensitivity in SCREEN_SENSITIVITIES
+    ]
+
+    divisions_numeric = range(0, 11)
+    divisions_label = [str(10 - n) if n != 10 else "X" for n in divisions_numeric]
+
+    fig, ax = plt.subplots(figsize=(12, 8))
+    ax.set_title("LUTI Division by Splattercolor Screen Sensitivity", fontsize="xx-large")
+    ax.violinplot(matrix)
+    ax.grid(axis="y")
+    ax.set_ylabel("Luti division (higher is better)")
+    ax.set_xlabel("Sensitivity to Splattercolor Screen", fontsize="large")
+
+    ax.set_yticks(divisions_numeric)
+    ax.set_yticklabels(divisions_label)
+    ax.set_xticks([1, 2, 3, 4])
+    ax.set_xticklabels(SCREEN_SENSITIVITIES)
+
+    fig.savefig("out/luti_vs_screen_sensitivity.png")
+
+
 if __name__ == "__main__":
     Path("out").mkdir(exist_ok=True)
     data = load_data()
     calculate_numeric_statistics(data)
     plot_screen_sensitivity_breakdown(data)
     plot_xrank_vs_screen_sensitivity(data)
+    plot_luti_vs_screen_sensitivity(data)
