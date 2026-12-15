@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TypedDict
 
 import matplotlib.pyplot as plt
-from util import complement
+from util import complement, has_reported
 
 FILENAME = "in/splattercolor.csv"
 
@@ -204,7 +204,7 @@ def plot_opinions(data: list[Response]):
     screen_sensitive_players = list(filter(is_screen_sensitive, data))
     screen_insensitive_players = list(filter(complement(is_screen_sensitive), data))
 
-    def frequencies(data: list[Response]):
+    def percentages(data: list[Response]):
         sample_size = len(data)
         return [
             len(list(filter(lambda res: opinion in res["opinions"], data)))
@@ -214,9 +214,9 @@ def plot_opinions(data: list[Response]):
         ]
 
     values = {
-        "All respondents": frequencies(data),
-        "Screen-sensitive players": frequencies(screen_sensitive_players),
-        "Screen-insensitive players": frequencies(screen_insensitive_players),
+        "All respondents": percentages(data),
+        "Screen-sensitive players": percentages(screen_sensitive_players),
+        "Screen-insensitive players": percentages(screen_insensitive_players),
     }
 
     fig, ax = plt.subplots(layout="constrained", figsize=(12, 9))
@@ -240,8 +240,67 @@ def plot_opinions(data: list[Response]):
     fig.savefig("out/screen_opinions.png")
 
 
+def plot_change_impact(
+    data: list[Response], metric: str, key: str, category: type[StrEnum]
+):
+    opinion_havers = list(filter(has_reported(key), data))
+    screen_sensitive_players = list(filter(is_screen_sensitive, opinion_havers))
+    screen_insensitive_players = list(
+        filter(complement(is_screen_sensitive), opinion_havers)
+    )
+
+    colors = ["red", "orange", "purple", "blue", "green"]
+
+    demographics = {
+        "All respondents": opinion_havers,
+        "Screen-sensitive players": screen_sensitive_players,
+        "Screen-insensitive players": screen_insensitive_players,
+    }
+
+    def get_breakdown(evaluation: str):
+        return [
+            len(list(filter(lambda res: res[key] == evaluation, demographic)))
+            / len(demographic)
+            * 100
+            for demographic in demographics.values()
+        ]
+
+    values = {variant.name: get_breakdown(variant.value) for variant in category}
+
+    fig, ax = plt.subplots(layout="constrained", figsize=(8, 4))
+    ax.yaxis.set_inverted(True)
+
+    # How far across do we need to move each bar
+    accumulators = [0.0 for _ in demographics]
+
+    for (group, responses), color in zip(values.items(), colors):
+        print(group, responses)
+        ax.barh(
+            list(demographics.keys()),
+            responses,
+            height=0.5,
+            label=category[group],
+            left=accumulators,
+            color=color,
+        )
+        for i, value in enumerate(responses):
+            accumulators[i] += value
+
+    ax.set_title(
+        f"Screen ban changes impact on {metric}",
+        fontsize="xx-large",
+    )
+    fig.legend(loc="outside lower center", ncol=3)
+
+    fig.savefig(f"out/{key}.png")
+
+
 if __name__ == "__main__":
     Path("out").mkdir(exist_ok=True)
     data = load_data()
     ban_stat_changes(data)
     plot_opinions(data)
+    plot_change_impact(data, "fairness", "fairness_impact", FairnessImpact)
+    plot_change_impact(
+        data, "accessibility", "accessibility_impact", AccessibilityImpact
+    )
