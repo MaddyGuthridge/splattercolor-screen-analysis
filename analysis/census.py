@@ -1,8 +1,9 @@
 """
-Splattercolor Screen Data Analysis
-==================================
+Community Census Data Analysis
+==============================
 
-This is a quick program to do basic data analysis on the survey responses.
+This is a quick program to do basic data analysis on the community census
+responses.
 """
 
 import csv
@@ -10,9 +11,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict, cast
 
-from matplotlib.axes import Axes
-from matplotlib.axis import Axis
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+from util import any_of, negate
 
 FILENAME = "in/census_data.csv"
 
@@ -40,35 +41,6 @@ SCREEN_SENSITIVITIES = [
     "Yes, it impacts me mildly",
     "Yes, it significantly impacts me",
 ]
-
-
-def negate(filter: FilterFunction) -> FilterFunction:
-    def inner(res: Response):
-        return not filter(res)
-
-    return inner
-
-
-def any_of(*filters: FilterFunction) -> FilterFunction:
-    def inner(res: Response):
-        for f in filters:
-            if f(res):
-                return True
-
-        return False
-
-    return inner
-
-
-def all_of(*filters: FilterFunction) -> FilterFunction:
-    def inner(res: Response):
-        for f in filters:
-            if not f(res):
-                return False
-
-        return True
-
-    return inner
 
 
 def load_data() -> list[Response]:
@@ -189,7 +161,9 @@ def would_ban_screen(res: Response):
 
 
 def normalise_luti_division(res: Response) -> int | None:
-    match res["If you received a division in the most recent season of LUTI, what is it? "]:
+    match res[
+        "If you received a division in the most recent season of LUTI, what is it? "
+    ]:
         case "":
             return None
         case "X":
@@ -263,32 +237,58 @@ def calculate_numeric_statistics(data: list[Response]):
     print(
         f"very screen-sensitive players who would ban screen: {len(very_screen_sensitive_screen_banners)}"
     )
-    screen_insensitive_screen_banners = list(filter(negate(is_screen_sensitive), screen_banners))
+    screen_insensitive_screen_banners = list(
+        filter(negate(is_screen_sensitive), screen_banners)
+    )
     print(
         f"screen-insensitive players who would ban screen: {len(screen_insensitive_screen_banners)}"
     )
 
     # Players who reported competitive rankings
-    x_players = list(filter(
-        lambda res: res["If you've reached X Rank, what is your highest power?"] != "", 
-        data,
-    ))
+    x_players = list(
+        filter(
+            lambda res: (
+                res["If you've reached X Rank, what is your highest power?"] != ""
+            ),
+            data,
+        )
+    )
     print(f"X Rank players: {len(x_players)}")
-    luti_players = list(filter(
-        lambda res: res["If you received a division in the most recent season of LUTI, what is it? "] != "",
-        data,
-    ))
+    luti_players = list(
+        filter(
+            lambda res: (
+                res[
+                    "If you received a division in the most recent season of LUTI, what is it? "
+                ]
+                != ""
+            ),
+            data,
+        )
+    )
     print(f"LUTI players: {len(luti_players)}")
-    very_screen_sensitive_luti_players = list(filter(is_very_screen_sensitive, luti_players))
-    print(f"LUTI players who are very sensitive to Screen: {len(very_screen_sensitive_luti_players)}")
+    very_screen_sensitive_luti_players = list(
+        filter(is_very_screen_sensitive, luti_players)
+    )
+    print(
+        f"LUTI players who are very sensitive to Screen: {len(very_screen_sensitive_luti_players)}"
+    )
+
 
 def plot_screen_sensitivity_pie(ax: Axes, data: list[Response], colors: list[str]):
     values = [
-        len(list(filter(
-            lambda res: res["Are you sensitive to the visual or audio effects of Splattercolor Screen?"]
-                        == sensitivity,
-            data,
-        )))
+        len(
+            list(
+                filter(
+                    lambda res: (
+                        res[
+                            "Are you sensitive to the visual or audio effects of Splattercolor Screen?"
+                        ]
+                        == sensitivity
+                    ),
+                    data,
+                )
+            )
+        )
         for sensitivity in SCREEN_SENSITIVITIES
     ]
 
@@ -299,7 +299,7 @@ def plot_screen_sensitivity_pie(ax: Axes, data: list[Response], colors: list[str
         # Explode "No" (makes it look like the "Yes" responses are exploded together)
         explode=(0.03, 0, 0, 0),
         startangle=90,
-        autopct='%1.1f%%',
+        autopct="%1.1f%%",
         colors=colors,
     )
 
@@ -308,10 +308,13 @@ def plot_screen_sensitivity_breakdown(data: list[Response]):
     disabled_players = list(filter(is_disabled, data))
     neurodivergent_players = list(filter(is_neurodivergent, data))
 
-    colors = ['#ACF', '#FD6', '#F88', '#D6F']
+    colors = ["#ACF", "#FD6", "#F88", "#D6F"]
 
     fig, ax = plt.subplots(1, 3, figsize=(12, 5))
-    fig.suptitle("Are you sensitive to the visual or audio effects of Splattercolor Screen?", fontsize="xx-large")
+    fig.suptitle(
+        "Are you sensitive to the visual or audio effects of Splattercolor Screen?",
+        fontsize="xx-large",
+    )
     ax[0].set_title("Primary playerbase")
     plot_screen_sensitivity_pie(ax[0], data, colors)
     ax[1].set_title("Neurodivergent players")
@@ -347,7 +350,9 @@ def plot_xrank_vs_screen_sensitivity(data: list[Response]):
     ]
 
     fig, ax = plt.subplots(figsize=(12, 8))
-    ax.set_title("X Rank Power by Splattercolor Screen Sensitivity", fontsize="xx-large")
+    ax.set_title(
+        "X Rank Power by Splattercolor Screen Sensitivity", fontsize="xx-large"
+    )
     ax.boxplot(matrix, sym="", tick_labels=SCREEN_SENSITIVITIES)
     ax.grid(axis="y")
     ax.set_ylabel("Highest X Rank Power")
@@ -374,11 +379,13 @@ def plot_luti_vs_screen_sensitivity(data: list[Response]):
         for sensitivity in SCREEN_SENSITIVITIES
     ]
 
-    divisions_numeric = range(0, 11)
+    divisions_numeric = range(11)
     divisions_label = [str(10 - n) if n != 10 else "X" for n in divisions_numeric]
 
     fig, ax = plt.subplots(figsize=(12, 8))
-    ax.set_title("LUTI Division by Splattercolor Screen Sensitivity", fontsize="xx-large")
+    ax.set_title(
+        "LUTI Division by Splattercolor Screen Sensitivity", fontsize="xx-large"
+    )
     ax.violinplot(matrix)
     ax.grid(axis="y")
     ax.set_ylabel("Luti division (higher is better)")

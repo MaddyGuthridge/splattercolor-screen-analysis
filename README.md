@@ -6,8 +6,23 @@ in the competitive Splatoon community.
 To preserve the privacy of respondents, the data used for analysis has been kept
 private.
 
+## Datasets
+
+The 2026 Splatoon Community Census is run by [IsMiseRadha](https://bsky.app/profile/ismiseradha.bsky.social).
+Contact them on Bluesky `@ismiseradha.bsky.social` for the data if you wish to 
+do your own analysis, or run this code over the dataset yourself.
+
+My own Splattercolor Survey was conducted by me as a part of my research for an
+essay on Splattercolor Screen's impact on the competitive community. If you want
+to use this data for your own research, please contact me on Discord `@hdsq`,
+Bluesky `@maddyguthridge.com`, or Mastodon `@maddy@tech.lgbt`.
+
 ## Running
 
-1. Add input data (not provided for privacy reasons) to `in/census_data.csv`
-2. Install the [`uv`](https://docs.astral.sh/uv/) Python package manager.
-3. `uv run analysis.py`
+Use the [`uv`](https://docs.astral.sh/uv/) Python package manager to configure
+dependencies.
+
+| Dataset                        | Required input files   | Command                           |
+| ------------------------------ | ---------------------- | --------------------------------- |
+| 2026 Splatoon Community Census | `in/census_data.csv`   | `uv run analysis/census.py`        |
+| Maddy's Splattercolor Survey   | `in/splattercolor.csv` | `uv run analysis/splattercolor.py` |
