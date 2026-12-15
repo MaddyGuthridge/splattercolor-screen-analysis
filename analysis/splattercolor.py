@@ -19,9 +19,7 @@ class ScreenSensitivity(StrEnum):
     NONE = "No, I am not impacted"
     LITTLE = "Yes, a little. It affects me for the duration of the effect"
     SOMEWHAT = "Yes, somewhat. It affects me for the duration of the effect"
-    SIGNIFICANTLY = (
-        "Yes, significantly. It affects me beyond the duration of the effect"
-    )
+    SIGNIFICANT = "Yes, significantly. It affects me beyond the duration of the effect"
 
 
 class PreviousScreenBan(StrEnum):
@@ -119,9 +117,7 @@ def is_screen_sensitive(res: Response):
     return res["sensitive"] != ScreenSensitivity.NONE
 
 
-def calculate_numeric_statistics(data: list[Response]):
-    ...
-
+def calculate_numeric_statistics(data: list[Response]): ...
 
 
 if __name__ == "__main__":

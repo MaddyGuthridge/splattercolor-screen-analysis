@@ -7,19 +7,26 @@ responses.
 """
 
 import csv
-from collections.abc import Callable
+from enum import StrEnum
 from pathlib import Path
 from typing import TypedDict, cast
 
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
-from util import any_of, negate
+from util import complement, has_reported, intersection, union
 
 FILENAME = "in/census_data.csv"
 
 
-Response = TypedDict(
-    "Response",
+class ScreenSensitivity(StrEnum):
+    NONE = "No"
+    LITTLE = "Yes, but only a little"
+    MILD = "Yes, it impacts me mildly"
+    SIGNIFICANT = "Yes, it significantly impacts me"
+
+
+RawResponse = TypedDict(
+    "RawResponse",
     {
         "Do you have a disability?": str,
         "Are you neurodivergent?": str,
@@ -32,52 +39,34 @@ Response = TypedDict(
 )
 
 
-FilterFunction = Callable[[Response], bool]
+Response = TypedDict(
+    "Response",
+    {
+        "disabled": bool,
+        "neurodiverse": bool | None,
+        "sensitive": ScreenSensitivity | None,
+        "would_ban": bool | None,
+        "luti_div": str | None,
+        "x_power": float | None,
+    },
+)
 
 
-SCREEN_SENSITIVITIES = [
-    "No",
-    "Yes, but only a little",
-    "Yes, it impacts me mildly",
-    "Yes, it significantly impacts me",
-]
+def response_is_blank(res: RawResponse) -> bool:
+    return all(v == "" for v in res.values())
 
 
-def load_data() -> list[Response]:
-    with open(FILENAME) as f:
-        return list(csv.DictReader(f))  # pyright: ignore[reportReturnType]
-
-
-def is_screen_sensitive(res: Response):
-    # Broad yes, any level of sensitivity is considered to be sensitive.
-    # The overlap between finding it distracting and being sensitive to it is
-    # very broad, as is discussed in the essay.
-    match res[
-        "Are you sensitive to the visual or audio effects of Splattercolor Screen?"
-    ]:
-        case "No":
-            return False
-        case "Yes, but only a little":
-            return True
-        case "Yes, it impacts me mildly":
-            return True
-        case "Yes, it significantly impacts me":
-            return True
-        case _:
-            return False
-
-
-def is_very_screen_sensitive(res: Response):
-    return (
-        res["Are you sensitive to the visual or audio effects of Splattercolor Screen?"]
-        == "Yes, it significantly impacts me"
-    )
-
-
-def is_disabled(res: Response):
+def parse_disabled(input: str) -> bool:
     """
     Is this user disabled?
     """
+
+    # Note: the survey did not have a "no" option, so many users who were not
+    # disabled just left the question blank. As such, we are treating an empty
+    # response as a "No, I am not disabled"
+    if input == "":
+        return False
+
     disabilities = [
         "mental or intellectual disability",
         "physical or sensory disability",
@@ -119,7 +108,7 @@ def is_disabled(res: Response):
         "dyslexia",
     ]
 
-    has_disability = res["Do you have a disability?"].lower().strip()
+    has_disability = input.lower().strip()
 
     for disability in disabilities:
         # This field allows free-form input, and multiple selections, so I am doing
@@ -132,7 +121,7 @@ def is_disabled(res: Response):
         return False
 
     # Empty string = no options selected
-    if has_disability in ["", "no", "nope", "none", "n/a", "nothing", "no disability"]:
+    if has_disability in ["no", "nope", "none", "n/a", "nothing", "no disability"]:
         return False
 
     # Counting neurodivergence separately
@@ -147,24 +136,76 @@ def is_disabled(res: Response):
     return False
 
 
-def is_neurodivergent(res: Response):
-    return res["Are you neurodivergent?"] == "Yes"
+def parse_neurodiverse(input: str) -> bool | None:
+    match input:
+        case "Yes":
+            return True
+        case "No":
+            return False
+        case "Unsure":
+            return None
+        case "":
+            return None
+        case _:
+            raise ValueError(input)
 
 
-def would_ban_screen(res: Response):
-    return (
-        res[
-            "When playing in a tournament, would you ever request to play without Splattercolor Screen?"
+def parse_would_ban(input: str) -> bool | None:
+    match input:
+        case "Yes":
+            return True
+        case "No":
+            return False
+        case "":
+            return None
+        case _:
+            raise ValueError(input)
+
+
+def parse_res(res: RawResponse) -> Response:
+    sensitive = res[
+        "Are you sensitive to the visual or audio effects of Splattercolor Screen?"
+    ]
+    would_ban = res[
+        "When playing in a tournament, would you ever request to play without Splattercolor Screen?"
+    ]
+    luti_div = res[
+        "If you received a division in the most recent season of LUTI, what is it? "
+    ]
+    x_power = res["If you've reached X Rank, what is your highest power?"]
+    return {
+        "disabled": parse_disabled(res["Do you have a disability?"]),
+        "neurodiverse": parse_neurodiverse(res["Are you neurodivergent?"]),
+        "sensitive": ScreenSensitivity(sensitive) if sensitive != "" else None,
+        "would_ban": parse_would_ban(would_ban),
+        "luti_div": luti_div or None,
+        "x_power": float(x_power) if x_power != "" else None,
+    }
+
+
+def load_data() -> list[Response]:
+    with open(FILENAME) as f:
+        return [
+            parse_res(res)  # pyright: ignore[reportArgumentType]
+            for res in csv.DictReader(f)
+            if not response_is_blank(res)  # pyright: ignore[reportArgumentType]
         ]
-        == "Yes"
-    )
+
+
+def is_screen_sensitive(res: Response):
+    # Broad yes, any level of sensitivity is considered to be sensitive.
+    # The overlap between finding it distracting and being sensitive to it is
+    # very broad, as is discussed in the essay.
+    match res["sensitive"]:
+        case None | ScreenSensitivity.NONE:
+            return False
+        case _:
+            return True
 
 
 def normalise_luti_division(res: Response) -> int | None:
-    match res[
-        "If you received a division in the most recent season of LUTI, what is it? "
-    ]:
-        case "":
+    match res["luti_div"]:
+        case None:
             return None
         case "X":
             return 0
@@ -172,105 +213,216 @@ def normalise_luti_division(res: Response) -> int | None:
             return int(div)
 
 
-def calculate_numeric_statistics(data: list[Response]):
-    print(f"responses: {len(data)}")
-    screen_sensitive_players = list(filter(is_screen_sensitive, data))
-    print(f"screen-sensitive players: {len(screen_sensitive_players)}")
-    very_screen_sensitive_players = list(filter(is_very_screen_sensitive, data))
-    print(f"very screen-sensitive players: {len(very_screen_sensitive_players)}")
+def completion_stats(data: list[Response]):
+    print("Completion statistics:")
+    print("======================")
+    sample_size = len(data)
+    print("Number of non-empty responses:", sample_size)
+    print(
+        "Reported disability status:",
+        len(list(filter(has_reported("disabled"), data))) / sample_size,
+    )
+    print(
+        "Reported neurodivergence status:",
+        len(list(filter(has_reported("neurodiverse"), data))) / sample_size,
+    )
+    print(
+        "Reported Screen sensitivity:",
+        len(list(filter(has_reported("sensitive"), data))) / sample_size,
+    )
+    print(
+        "Reported would ban Screen:",
+        len(list(filter(has_reported("would_ban"), data))) / sample_size,
+    )
 
-    disabled_players = list(filter(is_disabled, data))
-    print(f"disabled players: {len(disabled_players)}")
 
-    neurodivergent_players = list(filter(is_neurodivergent, data))
-    print(f"neurodivergent players: {len(neurodivergent_players)}")
+def diversity_stats(data: list[Response]):
+    reported_screen_sensitivity = list(filter(has_reported("sensitive"), data))
+    reported_neurodiversity = list(filter(has_reported("neurodiverse"), data))
+    reported_neurodiversity_and_screen_sensitivity = list(
+        filter(has_reported("sensitive", "neurodiverse"), data)
+    )
+
+    print()
+    print("Diversity stats:")
+    print("================")
+
+    screen_sensitive_players = list(
+        filter(is_screen_sensitive, reported_screen_sensitivity)
+    )
+    print(
+        "screen-sensitive players:",
+        len(screen_sensitive_players) / len(reported_screen_sensitivity),
+    )
+    very_screen_sensitive_players = list(
+        filter(
+            lambda res: res["sensitive"] == ScreenSensitivity.SIGNIFICANT,
+            reported_screen_sensitivity,
+        )
+    )
+    print(
+        "very screen-sensitive players:",
+        len(very_screen_sensitive_players) / len(reported_screen_sensitivity),
+    )
+
+    disabled_players = list(filter(lambda res: res["disabled"], data))
+    print("disabled players:", len(disabled_players) / len(data))
+
+    neurodivergent_players = list(
+        filter(lambda res: res["neurodiverse"], reported_neurodiversity)
+    )
+    print(
+        "neurodivergent players:",
+        len(neurodivergent_players) / len(reported_neurodiversity),
+    )
 
     disabled_screen_sensitive_players = list(
-        filter(is_disabled, screen_sensitive_players)
+        filter(is_screen_sensitive, disabled_players)
     )
     print(
-        f"screen-sensitive disabled players: {len(disabled_screen_sensitive_players)}"
+        "screen-sensitive disabled players:",
+        len(disabled_screen_sensitive_players) / len(disabled_players),
     )
     neurodivergent_screen_sensitive_players = list(
-        filter(is_neurodivergent, screen_sensitive_players)
+        filter(is_screen_sensitive, neurodivergent_players)
     )
     print(
-        f"screen-sensitive neurodivergent players: {len(neurodivergent_screen_sensitive_players)}"
+        "screen-sensitive neurodivergent players:",
+        len(neurodivergent_screen_sensitive_players)
+        / len(neurodivergent_players),
     )
 
-    screen_banners = list(filter(would_ban_screen, data))
-    screen_accepters = list(filter(negate(would_ban_screen), data))
-    print(f"players who would ban screen: {len(screen_banners)}")
+
+def screen_ban_statistics(data: list[Response]):
+    print()
+    print("Screen ban stats:")
+    print("=================")
+
+    reported_would_ban = list(filter(has_reported("would_ban"), data))
+
+    and_reported_screen_sensitivity = list(
+        filter(has_reported("sensitive"), reported_would_ban)
+    )
+    and_reported_neurodiversity = list(
+        filter(has_reported("neurodiverse"), reported_would_ban)
+    )
+    neurodivergent_players = list(
+        filter(lambda res: res["neurodiverse"], and_reported_neurodiversity)
+    )
+    disabled_players = list(filter(lambda res: res["disabled"], reported_would_ban))
+    disabled_or_neurodivergent_players = list(
+        filter(
+            # Damn it Python, why can't you figure out the typevars :sob:
+            union(lambda res: res["neurodiverse"], lambda res: res["disabled"]),  # pyright: ignore[reportIndexIssue]
+            and_reported_neurodiversity,
+        )
+    )
+    screen_sensitive_players = list(
+        filter(is_screen_sensitive, and_reported_screen_sensitivity)
+    )
+    very_screen_sensitive_players = list(
+        filter(
+            lambda res: res["sensitive"] == ScreenSensitivity.SIGNIFICANT,
+            and_reported_screen_sensitivity,
+        )
+    )
+
+    screen_banners = list(
+        filter(lambda res: res["would_ban"] is True, reported_would_ban)
+    )
+    print(
+        "players who would ban screen:",
+        len(screen_banners) / len(reported_would_ban),
+    )
 
     # Disability and screen bans
     # ==========================
     print()
-    disabled_screen_banners = list(filter(is_disabled, screen_banners))
-    print(f"disabled players who would ban screen: {len(disabled_screen_banners)}")
-    neurodivergent_screen_banners = list(filter(is_neurodivergent, screen_banners))
+    disabled_screen_banners = list(filter(lambda res: res["disabled"], screen_banners))
     print(
-        f"neurodivergent players who would ban screen: {len(neurodivergent_screen_banners)}"
+        "disabled players who would ban screen:",
+        len(disabled_screen_banners) / len(disabled_players),
     )
+
+    neurodivergent_screen_banners = list(
+        filter(
+            intersection(lambda res: res["neurodiverse"], lambda res: res["would_ban"]),  # pyright: ignore[reportIndexIssue]
+            and_reported_neurodiversity,
+        )
+    )
+    print(
+        "neurodivergent players who would ban screen:",
+        len(neurodivergent_screen_banners) / len(neurodivergent_players),
+    )
+
     disabled_or_neurodivergent_screen_banners = list(
-        filter(any_of(is_disabled, is_neurodivergent), screen_banners)
+        filter(lambda res: res["would_ban"], disabled_or_neurodivergent_players)
     )
     print(
-        f"disabled or neurodivergent players who would ban screen: {len(disabled_or_neurodivergent_screen_banners)}"
+        "disabled or neurodivergent players who would ban screen:",
+        len(disabled_or_neurodivergent_screen_banners)
+        / len(disabled_or_neurodivergent_players),
     )
 
     # Screen sensitivity and screen bans
     # ==================================
     print()
-    screen_sensitive_screen_banners = list(filter(is_screen_sensitive, screen_banners))
-    print(
-        f"screen-sensitive players who would ban screen: {len(screen_sensitive_screen_banners)}"
-    )
-    screen_sensitive_screen_accepters = list(
-        filter(is_screen_sensitive, screen_accepters)
+    screen_sensitive_screen_banners = list(
+        filter(lambda res: res["would_ban"], screen_sensitive_players)
     )
     print(
-        f"screen-sensitive players who would not ban screen: {len(screen_sensitive_screen_accepters)}"
+        "screen-sensitive players who would ban screen:",
+        len(screen_sensitive_screen_banners) / len(screen_sensitive_players),
     )
     very_screen_sensitive_screen_banners = list(
-        filter(is_very_screen_sensitive, screen_banners)
+        filter(lambda res: res["would_ban"], very_screen_sensitive_players)
     )
     print(
-        f"very screen-sensitive players who would ban screen: {len(very_screen_sensitive_screen_banners)}"
+        "very screen-sensitive players who would ban screen:",
+        len(very_screen_sensitive_screen_banners) / len(very_screen_sensitive_players),
+    )
+    screen_insensitive_players = list(
+        filter(complement(is_screen_sensitive), and_reported_screen_sensitivity)
     )
     screen_insensitive_screen_banners = list(
-        filter(negate(is_screen_sensitive), screen_banners)
+        filter(lambda res: res["would_ban"], screen_insensitive_players)
     )
     print(
-        f"screen-insensitive players who would ban screen: {len(screen_insensitive_screen_banners)}"
+        "screen-insensitive players who would ban screen:",
+        len(screen_insensitive_screen_banners) / len(screen_insensitive_players),
+    )
+    print(
+        "screen banners who are screen-insensitive:",
+        len(screen_insensitive_screen_banners) / len(screen_banners),
     )
 
+
+def competitive_rank_statistics(data: list[Response]):
+    print()
+    print("Competitive rank statistics")
+    print("===========================")
     # Players who reported competitive rankings
     x_players = list(
         filter(
-            lambda res: (
-                res["If you've reached X Rank, what is your highest power?"] != ""
-            ),
+            lambda res: res["x_power"] is not None,
             data,
         )
     )
-    print(f"X Rank players: {len(x_players)}")
+    print(f"Number of X Rank players: {len(x_players)}")
     luti_players = list(
         filter(
-            lambda res: (
-                res[
-                    "If you received a division in the most recent season of LUTI, what is it? "
-                ]
-                != ""
-            ),
+            lambda res: res["luti_div"] is not None,
             data,
         )
     )
-    print(f"LUTI players: {len(luti_players)}")
+    print(f"Number of LUTI players: {len(luti_players)}")
     very_screen_sensitive_luti_players = list(
-        filter(is_very_screen_sensitive, luti_players)
+        filter(
+            lambda res: res["sensitive"] == ScreenSensitivity.SIGNIFICANT, luti_players
+        )
     )
     print(
-        f"LUTI players who are very sensitive to Screen: {len(very_screen_sensitive_luti_players)}"
+        f"Number of LUTI players who are very sensitive to Screen: {len(very_screen_sensitive_luti_players)}"
     )
 
 
@@ -279,22 +431,17 @@ def plot_screen_sensitivity_pie(ax: Axes, data: list[Response], colors: list[str
         len(
             list(
                 filter(
-                    lambda res: (
-                        res[
-                            "Are you sensitive to the visual or audio effects of Splattercolor Screen?"
-                        ]
-                        == sensitivity
-                    ),
+                    lambda res: res["sensitive"] == sensitivity,
                     data,
                 )
             )
         )
-        for sensitivity in SCREEN_SENSITIVITIES
+        for sensitivity in ScreenSensitivity
     ]
 
     ax.pie(
         values,
-        labels=SCREEN_SENSITIVITIES,
+        labels=[*ScreenSensitivity],
         labeldistance=None,
         # Explode "No" (makes it look like the "Yes" responses are exploded together)
         explode=(0.03, 0, 0, 0),
@@ -305,8 +452,8 @@ def plot_screen_sensitivity_pie(ax: Axes, data: list[Response], colors: list[str
 
 
 def plot_screen_sensitivity_breakdown(data: list[Response]):
-    disabled_players = list(filter(is_disabled, data))
-    neurodivergent_players = list(filter(is_neurodivergent, data))
+    disabled_players = list(filter(lambda res: res["disabled"], data))
+    neurodivergent_players = list(filter(lambda res: res["neurodiverse"], data))
 
     colors = ["#ACF", "#FD6", "#F88", "#D6F"]
 
@@ -315,7 +462,7 @@ def plot_screen_sensitivity_breakdown(data: list[Response]):
         "Are you sensitive to the visual or audio effects of Splattercolor Screen?",
         fontsize="xx-large",
     )
-    ax[0].set_title("Primary playerbase")
+    ax[0].set_title("All respondents")
     plot_screen_sensitivity_pie(ax[0], data, colors)
     ax[1].set_title("Neurodivergent players")
     plot_screen_sensitivity_pie(ax[1], neurodivergent_players, colors)
@@ -325,7 +472,7 @@ def plot_screen_sensitivity_breakdown(data: list[Response]):
     # Shared legend
     # https://pythonguides.com/matplotlib-multiple-pie-charts/
     fig.legend(
-        SCREEN_SENSITIVITIES,
+        ScreenSensitivity,
         loc="outside lower center",
         ncols=4,
         frameon=False,
@@ -335,25 +482,21 @@ def plot_screen_sensitivity_breakdown(data: list[Response]):
 
 
 def plot_xrank_vs_screen_sensitivity(data: list[Response]):
-    matrix = [
+    x_ranked_players = list(filter(has_reported("x_power"), data))
+    matrix: list[list[float]] = [
         [
-            float(res["If you've reached X Rank, what is your highest power?"])
-            for res in data
-            if res[
-                "Are you sensitive to the visual or audio effects of Splattercolor Screen?"
-            ]
-            == sensitivity
-            # Remove blank responses
-            and res["If you've reached X Rank, what is your highest power?"].isnumeric()
+            res["x_power"]
+            for res in x_ranked_players
+            if res["sensitive"] == sensitivity and res["x_power"]
         ]
-        for sensitivity in SCREEN_SENSITIVITIES
+        for sensitivity in ScreenSensitivity
     ]
 
     fig, ax = plt.subplots(figsize=(12, 8))
     ax.set_title(
         "X Rank Power by Splattercolor Screen Sensitivity", fontsize="xx-large"
     )
-    ax.boxplot(matrix, sym="", tick_labels=SCREEN_SENSITIVITIES)
+    ax.boxplot(matrix, sym="", tick_labels=[*ScreenSensitivity])
     ax.grid(axis="y")
     ax.set_ylabel("Highest X Rank Power")
     ax.set_xlabel("Sensitivity to Splattercolor Screen", fontsize="large")
@@ -369,14 +512,11 @@ def plot_luti_vs_screen_sensitivity(data: list[Response]):
             # placed at the top of the chart.
             10 - cast(int, normalise_luti_division(res))
             for res in data
-            if res[
-                "Are you sensitive to the visual or audio effects of Splattercolor Screen?"
-            ]
-            == sensitivity
+            if res["sensitive"] == sensitivity
             # Remove blank responses
             and normalise_luti_division(res) is not None
         ]
-        for sensitivity in SCREEN_SENSITIVITIES
+        for sensitivity in ScreenSensitivity
     ]
 
     divisions_numeric = range(11)
@@ -394,7 +534,7 @@ def plot_luti_vs_screen_sensitivity(data: list[Response]):
     ax.set_yticks(divisions_numeric)
     ax.set_yticklabels(divisions_label)
     ax.set_xticks([1, 2, 3, 4])
-    ax.set_xticklabels(SCREEN_SENSITIVITIES)
+    ax.set_xticklabels(ScreenSensitivity)
 
     fig.savefig("out/luti_vs_screen_sensitivity.png")
 
@@ -402,7 +542,10 @@ def plot_luti_vs_screen_sensitivity(data: list[Response]):
 if __name__ == "__main__":
     Path("out").mkdir(exist_ok=True)
     data = load_data()
-    calculate_numeric_statistics(data)
+    completion_stats(data)
+    diversity_stats(data)
+    screen_ban_statistics(data)
+    competitive_rank_statistics(data)
     plot_screen_sensitivity_breakdown(data)
     plot_xrank_vs_screen_sensitivity(data)
     plot_luti_vs_screen_sensitivity(data)
