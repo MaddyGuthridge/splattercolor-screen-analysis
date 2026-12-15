@@ -12,7 +12,51 @@ from enum import StrEnum
 from pathlib import Path
 from typing import TypedDict
 
+import matplotlib.pyplot as plt
+from util import complement
+
 FILENAME = "in/splattercolor.csv"
+
+
+SCREEN_OPINIONS = [
+    "Annoying",
+    "Unique",
+    "Strategically interesting",
+    "Disruptive",
+    "Infuriating to play against (when someone on the other team is using it)",
+    "Easy",
+    "Thematically resonant, as in it fits with the design of Splatoon overall",
+    "Boring",
+    "Infuriating to play with (when someone on your team is using it)",
+    "Fun to play with (when someone on your team is using it)",
+    "Punishing (as in it unfairly impacts all players who are hit by it)",
+    "Powerful",
+    "Fun to play against (when someone on the other team is using it)",
+    "Overtuned (as in needlessly powerful)",
+    "Underpowered",
+    "Mechanically deep",
+    "Demanding a high level of skill",
+]
+
+SCREEN_OPINIONS_LABELS = {
+    "Annoying": "Annoying",
+    "Boring": "Boring",
+    "Demanding a high level of skill": "Demanding a high level of skill",
+    "Disruptive": "Disruptive",
+    "Easy": "Easy",
+    "Fun to play against (when someone on the other team is using it)": "Fun to play against",
+    "Fun to play with (when someone on your team is using it)": "Fun to play with",
+    "Infuriating to play against (when someone on the other team is using it)": "Infuriating to play against",
+    "Infuriating to play with (when someone on your team is using it)": "Infuriating to play with",
+    "Mechanically deep": "Mechanically deep",
+    "Overtuned (as in needlessly powerful)": "Overtuned",
+    "Punishing (as in it unfairly impacts all players who are hit by it)": "Punishing",
+    "Powerful": "Powerful",
+    "Strategically interesting": "Strategically interesting",
+    "Thematically resonant, as in it fits with the design of Splatoon overall": "Thematically resonant",
+    "Underpowered": "Underpowered",
+    "Unique": "Unique",
+}
 
 
 class ScreenSensitivity(StrEnum):
@@ -68,7 +112,7 @@ Response = TypedDict(
     "Response",
     {
         "sensitive": ScreenSensitivity,
-        "opinion": list[str],
+        "opinions": list[str],
         "previously_banned": PreviousScreenBan | None,
         "previously_banned_explanation": str | None,
         "currently_banned": CurrentScreenBan | None,
@@ -87,17 +131,21 @@ FilterFunction = Callable[[Response], bool]
 def parse_response(res: dict[str, str]) -> Response:
     return {
         "sensitive": ScreenSensitivity(res["question-id-2"]),
-        "opinion": res["question-id-4"].split("; "),
+        "opinions": res["question-id-4"].split("; "),
         "previously_banned": parse_previous_screen_ban(res["question-id-9"]),
         "previously_banned_explanation": res["question-id-10"] or None,
         "currently_banned": parse_current_screen_ban(res["question-id-6"]),
         "currently_banned_explanation": res["question-id-7"] or None,
-        "fairness_impact": None
+        "fairness_impact": (
+            None
             if res["question-id-8"] == "I have no opinion on this"
-            else FairnessImpact(res["question-id-8"]),
-        "accessibility_impact": None
+            else FairnessImpact(res["question-id-8"])
+        ),
+        "accessibility_impact": (
+            None
             if res["question-id-12"] == "I have no opinion on this"
-            else AccessibilityImpact(res["question-id-12"]),
+            else AccessibilityImpact(res["question-id-12"])
+        ),
         "further_comments": res["question-id-13"] or None,
         "can_quote": res["question-id-14"] == "Yes, this is ok.",
     }
@@ -117,10 +165,83 @@ def is_screen_sensitive(res: Response):
     return res["sensitive"] != ScreenSensitivity.NONE
 
 
-def calculate_numeric_statistics(data: list[Response]): ...
+def ban_stat_changes(data: list[Response]):
+    """
+    How did the rates of banning change in response to the Sendou.ink redo of
+    the setting?
+    """
+    reported_previously_banned = list(
+        filter(lambda res: res["previously_banned"] is not None, data)
+    )
+    previously_banned = list(
+        filter(lambda res: res["previously_banned"] == PreviousScreenBan.YES, data)
+    )
+    previously_not_banned = list(
+        filter(lambda res: res["previously_banned"] == PreviousScreenBan.NO, data)
+    )
+
+    reported_currently_banned = list(
+        filter(lambda res: res["currently_banned"] is not None, data)
+    )
+    currently_banned = list(
+        filter(lambda res: res["currently_banned"] == CurrentScreenBan.YES, data)
+    )
+    currently_not_banned = list(
+        filter(lambda res: res["currently_banned"] == CurrentScreenBan.NO, data)
+    )
+
+    print(
+        "Players who reported previously banning the special:",
+        len(previously_banned) / len(reported_previously_banned),
+    )
+    print(
+        "Players who reported currently banning the special:",
+        len(currently_banned) / len(reported_currently_banned),
+    )
+
+
+def plot_opinions(data: list[Response]):
+    screen_sensitive_players = list(filter(is_screen_sensitive, data))
+    screen_insensitive_players = list(filter(complement(is_screen_sensitive), data))
+
+    def frequencies(data: list[Response]):
+        sample_size = len(data)
+        return [
+            len(list(filter(lambda res: opinion in res["opinions"], data)))
+            / sample_size
+            * 100
+            for opinion in SCREEN_OPINIONS
+        ]
+
+    values = {
+        "All respondents": frequencies(data),
+        "Screen-sensitive players": frequencies(screen_sensitive_players),
+        "Screen-insensitive players": frequencies(screen_insensitive_players),
+    }
+
+    fig, ax = plt.subplots(layout="constrained", figsize=(12, 9))
+
+    # Stop it from plotting upside down!
+    ax.invert_yaxis()
+
+    ax.grouped_bar(
+        values,
+        tick_labels=[SCREEN_OPINIONS_LABELS[opinion] for opinion in SCREEN_OPINIONS],
+        orientation="horizontal",
+        group_spacing=2,
+    )
+
+    ax.set_title("Opinions on Splattercolor Screen", fontsize="xx-large")
+    ax.set_xlabel("Frequency chosen %")
+    ax.legend(loc="upper center", ncols=3)
+    ax.set_xlim(0, 100)
+    ax.grid(axis="x")
+
+    fig.savefig("out/screen_opinions.png")
 
 
 if __name__ == "__main__":
     Path("out").mkdir(exist_ok=True)
     data = load_data()
-    calculate_numeric_statistics(data)
+    ban_stat_changes(data)
+    plot_opinions(data)
