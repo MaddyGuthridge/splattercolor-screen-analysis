@@ -385,6 +385,7 @@ def plot_change_impact(
 if __name__ == "__main__":
     Path("out").mkdir(exist_ok=True)
     data = load_data()
+    print("Number of submissions:", len(data))
     ban_stat_changes(data)
     plot_opinions(data)
     plot_change_impact(data, "fairness", "fairness_impact", FairnessImpact)
