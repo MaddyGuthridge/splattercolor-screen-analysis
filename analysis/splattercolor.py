@@ -19,21 +19,21 @@ FILENAME = "in/splattercolor.csv"
 
 
 SCREEN_OPINIONS = [
-    "Annoying",
     "Unique",
-    "Strategically interesting",
+    "Annoying",
     "Disruptive",
+    "Strategically interesting",
     "Infuriating to play against (when someone on the other team is using it)",
     "Easy",
+    "Infuriating to play with (when someone on your team is using it)",
     "Thematically resonant, as in it fits with the design of Splatoon overall",
     "Boring",
-    "Infuriating to play with (when someone on your team is using it)",
     "Fun to play with (when someone on your team is using it)",
     "Punishing (as in it unfairly impacts all players who are hit by it)",
     "Powerful",
     "Fun to play against (when someone on the other team is using it)",
-    "Overtuned (as in needlessly powerful)",
     "Underpowered",
+    "Overtuned (as in needlessly powerful)",
     "Mechanically deep",
     "Demanding a high level of skill",
 ]
@@ -170,34 +170,121 @@ def ban_stat_changes(data: list[Response]):
     How did the rates of banning change in response to the Sendou.ink redo of
     the setting?
     """
-    reported_previously_banned = list(
-        filter(lambda res: res["previously_banned"] is not None, data)
-    )
-    previously_banned = list(
+    reported_prev_banned = list(filter(has_reported("previously_banned"), data))
+    prev_banned = list(
         filter(lambda res: res["previously_banned"] == PreviousScreenBan.YES, data)
     )
-    previously_not_banned = list(
-        filter(lambda res: res["previously_banned"] == PreviousScreenBan.NO, data)
-    )
-
-    reported_currently_banned = list(
-        filter(lambda res: res["currently_banned"] is not None, data)
-    )
-    currently_banned = list(
-        filter(lambda res: res["currently_banned"] == CurrentScreenBan.YES, data)
-    )
-    currently_not_banned = list(
-        filter(lambda res: res["currently_banned"] == CurrentScreenBan.NO, data)
-    )
-
+    fraction_prev_banned = len(prev_banned) / len(reported_prev_banned)
     print(
         "Players who reported previously banning the special:",
-        len(previously_banned) / len(reported_previously_banned),
+        fraction_prev_banned,
     )
+    reported_curr_banned = list(filter(has_reported("currently_banned"), data))
+    curr_banned = list(
+        filter(lambda res: res["currently_banned"] == CurrentScreenBan.YES, data)
+    )
+    fraction_curr_banned = len(curr_banned) / len(reported_curr_banned)
     print(
         "Players who reported currently banning the special:",
-        len(currently_banned) / len(reported_currently_banned),
+        fraction_curr_banned,
     )
+
+    sensitive_reported_prev_banned = list(
+        filter(is_screen_sensitive, reported_prev_banned)
+    )
+    sensitive_and_prev_banned = list(
+        filter(
+            lambda res: res["previously_banned"] == PreviousScreenBan.YES,
+            sensitive_reported_prev_banned,
+        )
+    )
+    fraction_prev_banned_sensitive = len(sensitive_and_prev_banned) / len(
+        sensitive_reported_prev_banned
+    )
+    print(
+        "Screen-sensitive players who reported previously banning the special:",
+        fraction_prev_banned_sensitive,
+    )
+    sensitive_reported_curr_banned = list(
+        filter(is_screen_sensitive, reported_curr_banned)
+    )
+    sensitive_and_curr_banned = list(
+        filter(
+            lambda res: res["currently_banned"] == CurrentScreenBan.YES,
+            sensitive_reported_curr_banned,
+        )
+    )
+    fraction_curr_banned_sensitive = len(sensitive_and_curr_banned) / len(
+        sensitive_reported_curr_banned
+    )
+    print(
+        "Screen-sensitive players who reported currently banning the special:",
+        fraction_curr_banned_sensitive,
+    )
+
+    insensitive_reported_prev_banned = list(
+        filter(complement(is_screen_sensitive), reported_prev_banned)
+    )
+    insensitive_and_prev_banned = list(
+        filter(
+            lambda res: res["previously_banned"] == PreviousScreenBan.YES,
+            insensitive_reported_prev_banned,
+        )
+    )
+    fraction_prev_banned_insensitive = len(insensitive_and_prev_banned) / len(insensitive_reported_prev_banned)
+    print(
+        "Screen-insensitive players who reported previously banning the special:",
+        fraction_prev_banned_insensitive,
+    )
+    insensitive_reported_curr_banned = list(
+        filter(complement(is_screen_sensitive), reported_curr_banned)
+    )
+    insensitive_and_curr_banned = list(
+        filter(
+            lambda res: res["currently_banned"] == CurrentScreenBan.YES,
+            insensitive_reported_curr_banned,
+        )
+    )
+    fraction_curr_banned_insensitive = len(insensitive_and_curr_banned) / len(insensitive_reported_curr_banned)
+    print(
+        "Screen-insensitive players who reported currently banning the special:",
+        fraction_curr_banned_insensitive,
+    )
+
+    # Let's plot it too
+
+    plot_input = {
+        "Demographics": ["All respondents", "Screen-sensitive players", "Screen-insensitive players"],
+        "Before": [fraction_prev_banned, fraction_prev_banned_sensitive, fraction_prev_banned_insensitive],
+        "After": [fraction_curr_banned, fraction_curr_banned_sensitive, fraction_curr_banned_insensitive],
+    }
+    y_range = range(len(plot_input["Demographics"]))
+     
+    fig, ax = plt.subplots(figsize=(8, 3), layout="constrained")
+
+    ax.hlines(
+        y=y_range,
+        xmin=[v * 100 for v in plot_input["Before"]],
+        xmax=[v * 100 for v in plot_input["After"]],
+        linewidth=2.5,
+        color="blue",
+        zorder=1
+    )
+
+    ax.scatter([v * 100 for v in plot_input["Before"]], y_range, color="orange", s=100, label="Before", zorder=0)
+    ax.scatter([v * 100 for v in plot_input["After"]], y_range, color="blue", s=100, label="After", zorder=2)
+    
+    ax.set_yticks(y_range)
+    ax.set_yticklabels(plot_input["Demographics"])
+    ax.grid(axis="x")
+
+    ax.set_xlim(0, 100)
+    ax.set_xticks(range(0, 101, 10))
+    ax.set_xlabel("% Players who intended to ban Screen", fontsize=11)
+
+    ax.set_title("Change in Sendou.ink Screen ban utilisation", fontsize="xx-large")
+    fig.legend(loc="outside lower center", ncol=3)
+    fig.savefig("out/sendou_ban_changes.png")
 
 
 def plot_opinions(data: list[Response]):
@@ -269,6 +356,7 @@ def plot_change_impact(
 
     fig, ax = plt.subplots(layout="constrained", figsize=(8, 4))
     ax.yaxis.set_inverted(True)
+    ax.grid(axis="x")
 
     # How far across do we need to move each bar
     accumulators = [0.0 for _ in demographics]
