@@ -274,7 +274,6 @@ def plot_change_impact(
     accumulators = [0.0 for _ in demographics]
 
     for (group, responses), color in zip(values.items(), colors):
-        print(group, responses)
         ax.barh(
             list(demographics.keys()),
             responses,
