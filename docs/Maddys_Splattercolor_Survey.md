@@ -117,6 +117,13 @@ desire consistency.
 - [ ] Undecided
 - [ ] I don't use Sendou.ink currently
 
+I wish I had made the distinction between having already activating the option
+and planning to. This would allow for further insight into whether players were
+already aware of the changes to the option. Quite a few respondents reported
+being unaware that the option had been reset until taking this survey, which is
+worrying. Unfortunately, with the chosen survey design, it is impossible to tell
+what fraction of the community was uninformed of the changes.
+
 ### Please share some information about your decision on the above question [short answer, optional]
 
 > This is optional. Please don't share personally-identifying information.
