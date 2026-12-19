@@ -2,6 +2,14 @@
 
 Here is documentation for how I designed and ran my Splattercolor Survey.
 
+## Licensing
+
+This survey, including its questions and analysis in this document is licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International</a>.
+
+* The responses are not public, and the license does not apply to them.
+* My essay, which may be found on my website, has all rights reserved, and this
+  license does not apply to that work.
+
 ## Goals
 
 The survey was designed to assess perspectives from the Splatoon competitive
