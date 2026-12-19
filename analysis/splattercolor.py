@@ -165,6 +165,50 @@ def is_screen_sensitive(res: Response):
     return res["sensitive"] != ScreenSensitivity.NONE
 
 
+def screen_sensitivity_breakdown(data: list[Response]):
+    """
+    How do respondents report their sensitivity to Screen.
+    """
+    colors = ["#ACF", "#FD6", "#F88", "#D6F"]
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+    values = [
+        len(
+            list(
+                filter(
+                    lambda res: res["sensitive"] == sensitivity,
+                    data,
+                )
+            )
+        )
+        for sensitivity in ScreenSensitivity
+    ]
+
+    fig.suptitle(
+        "Are you sensitive to the visual or audio effects of Splattercolor Screen?",
+        fontsize="xx-large",
+    )
+
+    ax.pie(
+        values,
+        labels=[*ScreenSensitivity],
+        labeldistance=None,
+        # Explode "No" (makes it look like the "Yes" responses are exploded together)
+        explode=(0.03, 0, 0, 0),
+        startangle=90,
+        autopct="%1.1f%%",
+        colors=colors,
+    )
+
+    fig.legend(
+        ScreenSensitivity,
+        loc="outside lower center",
+        ncols=1,
+        frameon=False,
+    )
+    fig.savefig("out/screen_sensitivity_breakdown_maddy.png")
+
+
 def ban_stat_changes(data: list[Response]):
     """
     How did the rates of banning change in response to the Sendou.ink redo of
@@ -386,6 +430,7 @@ if __name__ == "__main__":
     Path("out").mkdir(exist_ok=True)
     data = load_data()
     print("Number of submissions:", len(data))
+    screen_sensitivity_breakdown(data)
     ban_stat_changes(data)
     plot_opinions(data)
     plot_change_impact(data, "fairness", "fairness_impact", FairnessImpact)
