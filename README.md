@@ -34,3 +34,10 @@ dependencies.
 | ------------------------------ | ---------------------- | --------------------------------- |
 | 2026 Splatoon Community Census | `in/census_data.csv`   | `uv run analysis/census.py`        |
 | Maddy's Splattercolor Survey   | `in/splattercolor.csv` | `uv run analysis/splattercolor.py` |
+
+## Licensing
+
+Various licenses have been applied throughout this work.
+
+* The code for analysis uses the [GNU GPLv3 license](https://www.gnu.org/licenses/gpl-3.0.en.html).
+* My survey, including documentation on its design within this repo is licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International</a>.
