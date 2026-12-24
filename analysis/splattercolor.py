@@ -12,6 +12,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import TypedDict
 
+import colors
 import matplotlib.pyplot as plt
 from util import complement, has_reported
 
@@ -303,7 +304,7 @@ def ban_stat_changes(data: list[Response]):
         "After": [fraction_curr_banned, fraction_curr_banned_sensitive, fraction_curr_banned_insensitive],
     }
     y_range = range(len(plot_input["Demographics"]))
-     
+
     fig, ax = plt.subplots(figsize=(8, 3), layout="constrained")
 
     ax.hlines(
@@ -311,13 +312,13 @@ def ban_stat_changes(data: list[Response]):
         xmin=[v * 100 for v in plot_input["Before"]],
         xmax=[v * 100 for v in plot_input["After"]],
         linewidth=2.5,
-        color="blue",
+        color="#ACF",
         zorder=1
     )
 
-    ax.scatter([v * 100 for v in plot_input["Before"]], y_range, color="orange", s=100, label="Before", zorder=0)
-    ax.scatter([v * 100 for v in plot_input["After"]], y_range, color="blue", s=100, label="After", zorder=2)
-    
+    ax.scatter([v * 100 for v in plot_input["Before"]], y_range, color="#F88", s=100, label="Before", zorder=0)
+    ax.scatter([v * 100 for v in plot_input["After"]], y_range, color="#ACF", s=100, label="After", zorder=2)
+
     ax.set_yticks(y_range)
     ax.set_yticklabels(plot_input["Demographics"])
     ax.grid(axis="x")
@@ -350,6 +351,12 @@ def plot_opinions(data: list[Response]):
         "Screen-insensitive players": percentages(screen_insensitive_players),
     }
 
+    theme = [
+        colors.SENSITIVITY_DARK["all"],
+        colors.SENSITIVITY_DARK["significant"],
+        colors.SENSITIVITY_DARK["no"],
+    ]
+
     fig, ax = plt.subplots(layout="constrained", figsize=(12, 9))
 
     # Stop it from plotting upside down!
@@ -360,6 +367,7 @@ def plot_opinions(data: list[Response]):
         tick_labels=[SCREEN_OPINIONS_LABELS[opinion] for opinion in SCREEN_OPINIONS],
         orientation="horizontal",
         group_spacing=2,
+        colors=theme,
     )
 
     ax.set_title("Opinions on Splattercolor Screen", fontsize="xx-large")
@@ -380,7 +388,13 @@ def plot_change_impact(
         filter(complement(is_screen_sensitive), opinion_havers)
     )
 
-    colors = ["red", "orange", "purple", "blue", "green"]
+    theme = [
+        colors.CHANGE_IMPACT["much_less"],
+        colors.CHANGE_IMPACT["less"],
+        colors.CHANGE_IMPACT["same"],
+        colors.CHANGE_IMPACT["more"],
+        colors.CHANGE_IMPACT["much_more"],
+    ]
 
     demographics = {
         "All respondents": opinion_havers,
@@ -405,7 +419,7 @@ def plot_change_impact(
     # How far across do we need to move each bar
     accumulators = [0.0 for _ in demographics]
 
-    for (group, responses), color in zip(values.items(), colors):
+    for (group, responses), color in zip(values.items(), theme):
         ax.barh(
             list(demographics.keys()),
             responses,

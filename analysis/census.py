@@ -8,9 +8,11 @@ responses.
 
 import csv
 from enum import StrEnum
+from itertools import batched
 from pathlib import Path
 from typing import TypedDict, cast
 
+import colors
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 from util import complement, has_reported, intersection, union
@@ -288,8 +290,7 @@ def diversity_stats(data: list[Response]):
     )
     print(
         "screen-sensitive neurodivergent players:",
-        len(neurodivergent_screen_sensitive_players)
-        / len(neurodivergent_players),
+        len(neurodivergent_screen_sensitive_players) / len(neurodivergent_players),
     )
 
 
@@ -399,8 +400,8 @@ def screen_ban_statistics(data: list[Response]):
 
 def competitive_rank_statistics(data: list[Response]):
     print()
-    print("Competitive rank statistics")
-    print("===========================")
+    print("Competitive rank statistics:")
+    print("============================")
     # Players who reported competitive rankings
     x_players = list(
         filter(
@@ -455,7 +456,12 @@ def plot_screen_sensitivity_breakdown(data: list[Response]):
     disabled_players = list(filter(lambda res: res["disabled"], data))
     neurodivergent_players = list(filter(lambda res: res["neurodiverse"], data))
 
-    colors = ["#ACF", "#FD6", "#F88", "#D6F"]
+    theme = [
+        colors.SENSITIVITY["no"],
+        colors.SENSITIVITY["little"],
+        colors.SENSITIVITY["mild"],
+        colors.SENSITIVITY["significant"],
+    ]
 
     fig, ax = plt.subplots(1, 3, figsize=(12, 5))
     fig.suptitle(
@@ -463,11 +469,11 @@ def plot_screen_sensitivity_breakdown(data: list[Response]):
         fontsize="xx-large",
     )
     ax[0].set_title("All respondents")
-    plot_screen_sensitivity_pie(ax[0], data, colors)
+    plot_screen_sensitivity_pie(ax[0], data, theme)
     ax[1].set_title("Neurodivergent players")
-    plot_screen_sensitivity_pie(ax[1], neurodivergent_players, colors)
+    plot_screen_sensitivity_pie(ax[1], neurodivergent_players, theme)
     ax[2].set_title("Disabled players")
-    plot_screen_sensitivity_pie(ax[2], disabled_players, colors)
+    plot_screen_sensitivity_pie(ax[2], disabled_players, theme)
 
     # Shared legend
     # https://pythonguides.com/matplotlib-multiple-pie-charts/
@@ -492,11 +498,47 @@ def plot_xrank_vs_screen_sensitivity(data: list[Response]):
         for sensitivity in ScreenSensitivity
     ]
 
+    theme_face = [
+        colors.SENSITIVITY_LIGHT["no"],
+        colors.SENSITIVITY_LIGHT["little"],
+        colors.SENSITIVITY_LIGHT["mild"],
+        colors.SENSITIVITY_LIGHT["significant"],
+    ]
+    theme_line = [
+        colors.SENSITIVITY_DARK["no"],
+        colors.SENSITIVITY_DARK["little"],
+        colors.SENSITIVITY_DARK["mild"],
+        colors.SENSITIVITY_DARK["significant"],
+    ]
+
     fig, ax = plt.subplots(figsize=(12, 8))
     ax.set_title(
         "X Rank Power by Splattercolor Screen Sensitivity", fontsize="xx-large"
     )
-    ax.boxplot(matrix, sym="", tick_labels=[*ScreenSensitivity])
+    boxplot = ax.boxplot(
+        matrix,
+        sym="",
+        tick_labels=[*ScreenSensitivity],
+        patch_artist=True,
+    )
+
+    # Apply theme
+    for box, median, whisker, cap, face, line in zip(
+        boxplot['boxes'],
+        boxplot['medians'],
+        batched(boxplot['whiskers'], 2),
+        batched(boxplot['caps'], 2),
+        theme_face,
+        theme_line,
+    ):
+        box.set_facecolor(face)
+        box.set_edgecolor(line)
+        median.set_color(line)
+        whisker[0].set_color(line)
+        cap[0].set_color(line)
+        whisker[1].set_color(line)
+        cap[1].set_color(line)
+
     ax.grid(axis="y")
     ax.set_ylabel("Highest X Rank Power")
     ax.set_xlabel("Sensitivity to Splattercolor Screen", fontsize="large")
@@ -519,6 +561,23 @@ def plot_luti_vs_screen_sensitivity(data: list[Response]):
         for sensitivity in ScreenSensitivity
     ]
 
+    # Scale violin width according to sample size
+    counts = [len(col) for col in matrix]
+    widths = [0.8 * col / max(counts) for col in counts]
+
+    theme_face = [
+        colors.SENSITIVITY_LIGHT["no"],
+        colors.SENSITIVITY_LIGHT["little"],
+        colors.SENSITIVITY_LIGHT["mild"],
+        colors.SENSITIVITY_LIGHT["significant"],
+    ]
+    theme_line = [
+        colors.SENSITIVITY_DARK["no"],
+        colors.SENSITIVITY_DARK["little"],
+        colors.SENSITIVITY_DARK["mild"],
+        colors.SENSITIVITY_DARK["significant"],
+    ]
+
     divisions_numeric = range(11)
     divisions_label = [str(10 - n) if n != 10 else "X" for n in divisions_numeric]
 
@@ -526,7 +585,7 @@ def plot_luti_vs_screen_sensitivity(data: list[Response]):
     ax.set_title(
         "LUTI Division by Splattercolor Screen Sensitivity", fontsize="xx-large"
     )
-    ax.violinplot(matrix)
+    ax.violinplot(matrix, facecolor=theme_face, linecolor=theme_line, widths=widths)
     ax.grid(axis="y")
     ax.set_ylabel("Luti division (higher is better)")
     ax.set_xlabel("Sensitivity to Splattercolor Screen", fontsize="large")

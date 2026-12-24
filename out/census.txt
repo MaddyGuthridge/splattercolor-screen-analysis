@@ -1,0 +1,35 @@
+Completion statistics:
+======================
+Number of non-empty responses: 2971
+Reported disability status: 1.0
+Reported neurodivergence status: 0.713227869404241
+Reported Screen sensitivity: 0.990575563783238
+Reported would ban Screen: 0.9232581622349377
+
+Diversity stats:
+================
+screen-sensitive players: 0.2786272511043153
+very screen-sensitive players: 0.026503567787971458
+disabled players: 0.33692359474924266
+neurodivergent players: 0.6625766871165644
+screen-sensitive disabled players: 0.45254745254745254
+screen-sensitive neurodivergent players: 0.38675213675213677
+
+Screen ban stats:
+=================
+players who would ban screen: 0.26430915056507476
+
+disabled players who would ban screen: 0.37351991388589884
+neurodivergent players who would ban screen: 0.3461243284727552
+disabled or neurodivergent players who would ban screen: 0.33922001471670343
+
+screen-sensitive players who would ban screen: 0.5913838120104439
+very screen-sensitive players who would ban screen: 0.9315068493150684
+screen-insensitive players who would ban screen: 0.1366175723717623
+screen banners who are screen-insensitive: 0.37103448275862067
+
+Competitive rank statistics:
+============================
+Number of X Rank players: 1818
+Number of LUTI players: 661
+Number of LUTI players who are very sensitive to Screen: 33

@@ -1,0 +1,7 @@
+Number of submissions: 72
+Players who reported previously banning the special: 0.3333333333333333
+Players who reported currently banning the special: 0.3125
+Screen-sensitive players who reported previously banning the special: 0.7142857142857143
+Screen-sensitive players who reported currently banning the special: 0.7619047619047619
+Screen-insensitive players who reported previously banning the special: 0.14285714285714285
+Screen-insensitive players who reported currently banning the special: 0.09302325581395349
