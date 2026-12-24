@@ -444,6 +444,7 @@ def plot_screen_sensitivity_pie(ax: Axes, data: list[Response], colors: list[str
         values,
         labels=[*ScreenSensitivity],
         labeldistance=None,
+        pctdistance=1.2,
         # Explode "No" (makes it look like the "Yes" responses are exploded together)
         explode=(0.03, 0, 0, 0),
         startangle=90,
@@ -468,11 +469,11 @@ def plot_screen_sensitivity_breakdown(data: list[Response]):
         "Are you sensitive to the visual or audio effects of Splattercolor Screen?",
         fontsize="xx-large",
     )
-    ax[0].set_title("All respondents")
+    ax[0].set_title("All respondents", pad=20)
     plot_screen_sensitivity_pie(ax[0], data, theme)
-    ax[1].set_title("Neurodivergent players")
+    ax[1].set_title("Neurodivergent players", pad=20)
     plot_screen_sensitivity_pie(ax[1], neurodivergent_players, theme)
-    ax[2].set_title("Disabled players")
+    ax[2].set_title("Disabled players", pad=20)
     plot_screen_sensitivity_pie(ax[2], disabled_players, theme)
 
     # Shared legend

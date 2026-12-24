@@ -170,7 +170,12 @@ def screen_sensitivity_breakdown(data: list[Response]):
     """
     How do respondents report their sensitivity to Screen.
     """
-    colors = ["#ACF", "#FD6", "#F88", "#D6F"]
+    theme = [
+        colors.SENSITIVITY["no"],
+        colors.SENSITIVITY["little"],
+        colors.SENSITIVITY["mild"],
+        colors.SENSITIVITY["significant"],
+    ]
 
     fig, ax = plt.subplots(figsize=(9, 5))
     values = [
@@ -194,11 +199,12 @@ def screen_sensitivity_breakdown(data: list[Response]):
         values,
         labels=[*ScreenSensitivity],
         labeldistance=None,
+        pctdistance=1.15,
         # Explode "No" (makes it look like the "Yes" responses are exploded together)
         explode=(0.03, 0, 0, 0),
         startangle=90,
         autopct="%1.1f%%",
-        colors=colors,
+        colors=theme,
     )
 
     fig.legend(
