@@ -9,4 +9,5 @@ authors = [
 requires-python = ">=3.15"
 dependencies = [
     "matplotlib>=3.11.2",
+    "pyhtml-enhanced>=2.3.3",
 ]

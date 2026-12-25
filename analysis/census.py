@@ -10,12 +10,14 @@ import csv
 from enum import StrEnum
 from itertools import batched
 from pathlib import Path
+import statistics
 from typing import TypedDict, cast
 
 import colors
 import matplotlib.pyplot as plt
+import pyhtml as p
 from matplotlib.axes import Axes
-from util import complement, has_reported, intersection, union
+from util import complement, has_reported, highest_non_outlier, intersection, lowest_non_outlier, union
 
 FILENAME = "in/census_data.csv"
 
@@ -452,10 +454,13 @@ def plot_screen_sensitivity_pie(ax: Axes, data: list[Response], colors: list[str
         colors=colors,
     )
 
+    return values
+
 
 def plot_screen_sensitivity_breakdown(data: list[Response]):
-    disabled_players = list(filter(lambda res: res["disabled"], data))
-    neurodivergent_players = list(filter(lambda res: res["neurodiverse"], data))
+    filtered_data = list(filter(has_reported("sensitive"), data))
+    disabled_players = list(filter(lambda res: res["disabled"], filtered_data))
+    neurodivergent_players = list(filter(lambda res: res["neurodiverse"], filtered_data))
 
     theme = [
         colors.SENSITIVITY["no"],
@@ -470,11 +475,11 @@ def plot_screen_sensitivity_breakdown(data: list[Response]):
         fontsize="xx-large",
     )
     ax[0].set_title("All respondents", pad=20)
-    plot_screen_sensitivity_pie(ax[0], data, theme)
+    all_players_breakdown = plot_screen_sensitivity_pie(ax[0], filtered_data, theme)
     ax[1].set_title("Neurodivergent players", pad=20)
-    plot_screen_sensitivity_pie(ax[1], neurodivergent_players, theme)
+    neurodivergent_breakdown = plot_screen_sensitivity_pie(ax[1], neurodivergent_players, theme)
     ax[2].set_title("Disabled players", pad=20)
-    plot_screen_sensitivity_pie(ax[2], disabled_players, theme)
+    disabled_breakdown = plot_screen_sensitivity_pie(ax[2], disabled_players, theme)
 
     # Shared legend
     # https://pythonguides.com/matplotlib-multiple-pie-charts/
@@ -487,6 +492,21 @@ def plot_screen_sensitivity_breakdown(data: list[Response]):
 
     fig.savefig("out/screen_sensitivity_breakdown.png")
 
+    # Also generate HTML for embedding in the essay
+    print("\nScreen sensitivity breakdown HTML\n\n")
+    print(
+        p.table(
+            p.thead(
+                p.tr(p.th(), *[p.th(scope="col")(s) for s in ScreenSensitivity]),
+            ),
+            p.tbody(
+                p.tr(p.th(scope="row")("All respondents"), *[p.td(f"{s/len(filtered_data)*100:.1f}%") for s in all_players_breakdown]),
+                p.tr(p.th(scope="row")("Neurodiverse players"), *[p.td(f"{s/len(neurodivergent_players)*100:.1f}%") for s in neurodivergent_breakdown]),
+                p.tr(p.th(scope="row")("Disabled players"), *[p.td(f"{s/len(disabled_players)*100:.1f}%") for s in disabled_breakdown]),
+            )
+        )
+    )
+
 
 def plot_xrank_vs_screen_sensitivity(data: list[Response]):
     x_ranked_players = list(filter(has_reported("x_power"), data))
@@ -498,6 +518,8 @@ def plot_xrank_vs_screen_sensitivity(data: list[Response]):
         ]
         for sensitivity in ScreenSensitivity
     ]
+
+    tick_labels = ["Not sensitive", *list(ScreenSensitivity)[1:]]
 
     theme_face = [
         colors.SENSITIVITY_LIGHT["no"],
@@ -519,7 +541,7 @@ def plot_xrank_vs_screen_sensitivity(data: list[Response]):
     boxplot = ax.boxplot(
         matrix,
         sym="",
-        tick_labels=[*ScreenSensitivity],
+        tick_labels=tick_labels,
         patch_artist=True,
     )
 
@@ -545,8 +567,48 @@ def plot_xrank_vs_screen_sensitivity(data: list[Response]):
     ax.set_xlabel("Sensitivity to Splattercolor Screen", fontsize="large")
     fig.savefig("out/xrank_vs_screen_sensitivity.png")
 
+    # And some HTML
+    print("\nX Rank vs Screen sensitivity HTML\n\n")
+    print(
+        p.table(
+            p.thead(
+                p.tr(
+                    p.th(),
+                    *[p.th(scope="col")(label) for label in tick_labels],
+                ),
+            ),
+            p.tbody(
+                p.tr(
+                    p.th(scope="row")("Sample size"),
+                    *[p.td(f"{len(set)}") for set in matrix]
+                ),
+                p.tr(
+                    p.th(scope="row")("Lowest non-outlier"),
+                    *[p.td(f"{lowest_non_outlier(set):.1f}") for set in matrix]
+                ),
+                p.tr(
+                    p.th(scope="row")("25th percentile"),
+                    *[p.td(f"{statistics.quantiles(set, n=4)[0]:.1f}") for set in matrix]
+                ),
+                p.tr(
+                    p.th(scope="row")("Median"),
+                    *[p.td(f"{statistics.median(set):.1f}") for set in matrix]
+                ),
+                p.tr(
+                    p.th(scope="row")("75th percential"),
+                    *[p.td(f"{statistics.quantiles(set, n=4)[2]:.1f}") for set in matrix]
+                ),
+                p.tr(
+                    p.th(scope="row")("Highest non-outlier"),
+                    *[p.td(f"{highest_non_outlier(set):.1f}") for set in matrix]
+                ),
+            )
+        )
+    )
+
 
 def plot_luti_vs_screen_sensitivity(data: list[Response]):
+    filtered_data = [d for d in data if normalise_luti_division(d) is not None]
     matrix = [
         [
             # Ugly type cast. We know that this is a valid int as we removed
@@ -554,13 +616,13 @@ def plot_luti_vs_screen_sensitivity(data: list[Response]):
             # We subtract from 10 to ensure that highest-level players are
             # placed at the top of the chart.
             10 - cast(int, normalise_luti_division(res))
-            for res in data
+            for res in filtered_data
             if res["sensitive"] == sensitivity
-            # Remove blank responses
-            and normalise_luti_division(res) is not None
         ]
         for sensitivity in ScreenSensitivity
     ]
+
+    tick_labels = ["Not sensitive", *list(ScreenSensitivity)[1:]]
 
     # Scale violin width according to sample size
     counts = [len(col) for col in matrix]
@@ -579,8 +641,11 @@ def plot_luti_vs_screen_sensitivity(data: list[Response]):
         colors.SENSITIVITY_DARK["significant"],
     ]
 
+    def format_div(n: int):
+        return str(10 - n) if n != 10 else "X"
+
     divisions_numeric = range(11)
-    divisions_label = [str(10 - n) if n != 10 else "X" for n in divisions_numeric]
+    divisions_label = [format_div(n) for n in divisions_numeric]
 
     fig, ax = plt.subplots(figsize=(12, 8))
     ax.set_title(
@@ -594,9 +659,48 @@ def plot_luti_vs_screen_sensitivity(data: list[Response]):
     ax.set_yticks(divisions_numeric)
     ax.set_yticklabels(divisions_label)
     ax.set_xticks([1, 2, 3, 4])
-    ax.set_xticklabels(ScreenSensitivity)
+    ax.set_xticklabels(tick_labels)
 
     fig.savefig("out/luti_vs_screen_sensitivity.png")
+
+    # And some HTML
+    print("\nLUTI Division vs Screen sensitivity HTML\n\n")
+    print(
+        p.table(
+            p.thead(
+                p.tr(
+                    p.th(),
+                    *[p.th(scope="col")(label) for label in tick_labels],
+                ),
+            ),
+            p.tbody(
+                p.tr(
+                    p.th(scope="row")("Sample size"),
+                    *[p.td(f"{len(set)}") for set in matrix]
+                ),
+                p.tr(
+                    p.th(scope="row")("Lowest division"),
+                    *[p.td(f"{format_div(min(set))}") for set in matrix]
+                ),
+                p.tr(
+                    p.th(scope="row")("25th percentile"),
+                    *[p.td(f"{format_div(round(statistics.quantiles(set, n=4)[0]))}") for set in matrix]
+                ),
+                p.tr(
+                    p.th(scope="row")("Median"),
+                    *[p.td(f"{format_div(round(statistics.median(set)))}") for set in matrix]
+                ),
+                p.tr(
+                    p.th(scope="row")("75th percential"),
+                    *[p.td(f"{format_div(round(statistics.quantiles(set, n=4)[2]))}") for set in matrix]
+                ),
+                p.tr(
+                    p.th(scope="row")("Highest division"),
+                    *[p.td(f"{format_div(max(set))}") for set in matrix]
+                ),
+            )
+        )
+    )
 
 
 if __name__ == "__main__":

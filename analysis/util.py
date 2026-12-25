@@ -1,4 +1,5 @@
 from collections.abc import Callable
+import statistics
 from typing import TypedDict
 
 type Predicate[T] = Callable[[T], bool]
@@ -59,3 +60,13 @@ def has_reported[T: BaseTypedDict](*keys: str) -> Predicate[T]:
         return True
 
     return inner
+
+def highest_non_outlier(data: list[float]):
+    q1, _, q3 = statistics.quantiles(data, n=4, method="inclusive")
+    upper_bound = q3 + 1.5 * (q3 - q1)
+    return max(x for x in data if x <= upper_bound)
+
+def lowest_non_outlier(data: list[float]):
+    q1, _, q3 = statistics.quantiles(data, n=4, method="inclusive")
+    lower_bound = q1 - 1.5 * (q3 - q1)
+    return min(x for x in data if x >= lower_bound)

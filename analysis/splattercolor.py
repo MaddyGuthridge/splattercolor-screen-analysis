@@ -14,6 +14,7 @@ from typing import TypedDict
 
 import colors
 import matplotlib.pyplot as plt
+import pyhtml as p
 from util import complement, has_reported
 
 FILENAME = "in/splattercolor.csv"
@@ -282,7 +283,9 @@ def ban_stat_changes(data: list[Response]):
             insensitive_reported_prev_banned,
         )
     )
-    fraction_prev_banned_insensitive = len(insensitive_and_prev_banned) / len(insensitive_reported_prev_banned)
+    fraction_prev_banned_insensitive = len(insensitive_and_prev_banned) / len(
+        insensitive_reported_prev_banned
+    )
     print(
         "Screen-insensitive players who reported previously banning the special:",
         fraction_prev_banned_insensitive,
@@ -296,7 +299,9 @@ def ban_stat_changes(data: list[Response]):
             insensitive_reported_curr_banned,
         )
     )
-    fraction_curr_banned_insensitive = len(insensitive_and_curr_banned) / len(insensitive_reported_curr_banned)
+    fraction_curr_banned_insensitive = len(insensitive_and_curr_banned) / len(
+        insensitive_reported_curr_banned
+    )
     print(
         "Screen-insensitive players who reported currently banning the special:",
         fraction_curr_banned_insensitive,
@@ -305,25 +310,53 @@ def ban_stat_changes(data: list[Response]):
     # Let's plot it too
 
     plot_input = {
-        "Demographics": ["All respondents", "Screen-sensitive players", "Screen-insensitive players"],
-        "Before": [fraction_prev_banned, fraction_prev_banned_sensitive, fraction_prev_banned_insensitive],
-        "After": [fraction_curr_banned, fraction_curr_banned_sensitive, fraction_curr_banned_insensitive],
+        "Demographics": [
+            "All respondents",
+            "Screen-sensitive players",
+            "Screen-insensitive players",
+        ],
+        "Before": [
+            fraction_prev_banned * 100,
+            fraction_prev_banned_sensitive * 100,
+            fraction_prev_banned_insensitive * 100,
+        ],
+        "After": [
+            fraction_curr_banned * 100,
+            fraction_curr_banned_sensitive * 100,
+            fraction_curr_banned_insensitive * 100,
+        ],
     }
     y_range = range(len(plot_input["Demographics"]))
 
     fig, ax = plt.subplots(figsize=(8, 3), layout="constrained")
 
+    ax.invert_yaxis()
+
     ax.hlines(
         y=y_range,
-        xmin=[v * 100 for v in plot_input["Before"]],
-        xmax=[v * 100 for v in plot_input["After"]],
+        xmin=[v for v in plot_input["Before"]],
+        xmax=[v for v in plot_input["After"]],
         linewidth=2.5,
         color="#ACF",
-        zorder=1
+        zorder=1,
     )
 
-    ax.scatter([v * 100 for v in plot_input["Before"]], y_range, color="#F88", s=100, label="Before", zorder=0)
-    ax.scatter([v * 100 for v in plot_input["After"]], y_range, color="#ACF", s=100, label="After", zorder=2)
+    ax.scatter(
+        [v for v in plot_input["Before"]],
+        y_range,
+        color="#F88",
+        s=100,
+        label="Before",
+        zorder=0,
+    )
+    ax.scatter(
+        [v for v in plot_input["After"]],
+        y_range,
+        color="#ACF",
+        s=100,
+        label="After",
+        zorder=2,
+    )
 
     ax.set_yticks(y_range)
     ax.set_yticklabels(plot_input["Demographics"])
@@ -336,6 +369,35 @@ def ban_stat_changes(data: list[Response]):
     ax.set_title("Change in Sendou.ink Screen ban utilisation", fontsize="xx-large")
     fig.legend(loc="outside lower center", ncol=3)
     fig.savefig("out/sendou_ban_changes.png")
+
+    # And some HTML
+    print("\nSendou ban changes HTML\n\n")
+    print(
+        p.table(
+            p.thead(
+                p.tr(
+                    p.th(),
+                    *[p.th(scope="col")(demographic) for demographic in plot_input["Demographics"]],
+                )
+            ),
+            p.tbody(
+                p.tr(
+                    p.th(scope="row")("Before"),
+                    *[
+                        p.td(f"{v:.1f}%")
+                        for v in plot_input["Before"]
+                    ],
+                ),
+                p.tr(
+                    p.th(scope="row")("After"),
+                    *[
+                        p.td(f"{v:.1f}%")
+                        for v in plot_input["After"]
+                    ],
+                ),
+            )
+        )
+    )
 
 
 def plot_opinions(data: list[Response]):
@@ -383,6 +445,35 @@ def plot_opinions(data: list[Response]):
     ax.grid(axis="x")
 
     fig.savefig("out/screen_opinions.png")
+
+    # And some HTML
+    print("\nSplattercolor Screen opinions HTML\n\n")
+    print(
+        p.table(
+            p.thead(
+                p.tr(
+                    p.th(),
+                    *[p.th(scope="col")(demographic) for demographic in values],
+                )
+            ),
+            p.tbody(
+                [
+                    p.tr(
+                        p.th(scope="row")(SCREEN_OPINIONS_LABELS[opinion]),
+                        p.td(f"{all:.1f}%"),
+                        p.td(f"{yes:.1f}%"),
+                        p.td(f"{no:.1f}%"),
+                    )
+                    for opinion, all, yes, no in zip(
+                        SCREEN_OPINIONS,
+                        values["All respondents"],
+                        values["Screen-sensitive players"],
+                        values["Screen-insensitive players"],
+                    )
+                ]
+            )
+        )
+    )
 
 
 def plot_change_impact(
@@ -444,6 +535,27 @@ def plot_change_impact(
     fig.legend(loc="outside lower center", ncol=3)
 
     fig.savefig(f"out/{key}.png")
+
+    # HTML
+
+    print(f"\nImpact on {metric} HTML\n\n")
+
+    print(
+        p.table(
+            p.thead(
+                p.tr(p.th(), *[p.th(scope="col")(demographic) for demographic in demographics]),
+            ),
+            p.tbody(
+                p.tr(
+                    p.ElementGroup(
+                        p.th(scope="row")(category[opinion]),
+                        (p.td(f"{value:.1f}%") for value in values)
+                    )
+                )
+                for opinion, values in values.items()
+            )
+        )
+    )
 
 
 if __name__ == "__main__":

@@ -215,6 +215,18 @@ wheels = [
 ]
 
 [[package]]
+name = "pyhtml-enhanced"
+version = "2.3.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/22/9f/e478b51d4f933a03c305ed409c380c44850e81975d91b7912454ab843010/pyhtml_enhanced-2.3.3.tar.gz", hash = "sha256:3d41a0ee3c657d1000402cf028d96772b67b71fb77e470957722b0ae40140424", size = 30247, upload-time = "2026-10-22T08:46:56.569Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/65/81/71effe0b911cab9dae197f7ebee0e2384744cd3d3309420d3eae752beb34/pyhtml_enhanced-2.3.3-py3-none-any.whl", hash = "sha256:12ae9e5f188d4d1b49fa0aa1139e63374c9c560b11addaff257376806e3d80c4", size = 35168, upload-time = "2026-10-22T08:46:55.663Z" },
+]
+
+[[package]]
 name = "pyparsing"
 version = "3.3.3"
 source = { registry = "https://pypi.org/simple" }
@@ -241,10 +253,23 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "matplotlib" },
+    { name = "pyhtml-enhanced" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "matplotlib", specifier = ">=3.11.2" }]
+requires-dist = [
+    { name = "matplotlib", specifier = ">=3.11.2" },
+    { name = "pyhtml-enhanced", specifier = ">=2.3.3" },
+]
+
+[[package]]
+name = "typing-extensions"
+version = "4.16.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f6/cc/6253133b5bb138fc3306cebfbda2c520f545d36b5be2c7255cc528bb45d6/typing_extensions-4.16.0.tar.gz", hash = "sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5", size = 113555, upload-time = "2026-07-02T08:40:05.92Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl", hash = "sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8", size = 45571, upload-time = "2026-07-02T08:40:04.659Z" },
+]
 
 [[package]]
 name = "tzdata"
